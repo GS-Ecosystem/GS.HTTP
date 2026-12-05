@@ -1,68 +1,56 @@
 package com.proxy.gshttp
 
-import android.widget.Toast
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,211 +58,121 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.text.trim
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.tween
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.core.content.edit
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.runtime.mutableFloatStateOf
-
-
-
-
-interface MonochromeColors {
-    val bgPrimary: Color
-    val bgSecondary: Color
-    val bgElevated: Color
-    val textPrimary: Color
-    val textSecondary: Color
-    val accent: Color
-    val line: Color
-}
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(
     themeSetting: String,
-    onThemeChange: (String) -> Unit
+    onThemeChange: (String) -> Unit,
+    isMaterialYou: Boolean,
+    onMaterialYouChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val sharedPref = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
-    val saveSetting: (String, Any) -> Unit = { key, value ->
-        try {
-
-            sharedPref.edit {
-                when (value) {
-                    is Boolean -> putBoolean(key, value)
-                    is Float -> putFloat(key, value)
-                    is String -> putString(key, value)
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    var isInfoDialogVisible by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState()
-    var isLanguageDialogOpen by remember { mutableStateOf(false) }
-    val systemLang = java.util.Locale.getDefault().language
+    val sharedPref = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    val defaultUserAgent = "GS.HTTP/1.0"
+    val appVersion = BuildConfig.VERSION_NAME
+
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isCompactPhone = screenWidthDp < 380
+
+    val systemLang = Locale.getDefault().language
     val initialLang = if (systemLang == "ru") "ru" else "en"
-    var currentLanguage by remember { mutableStateOf(initialLang) }
-
-    LaunchedEffect(Unit) {
-        try {
-            val sharedPref = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            currentLanguage = sharedPref.getString("app_lang", initialLang) ?: initialLang
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    var currentLanguage by remember {
+        mutableStateOf(sharedPref.getString("app_lang", initialLang) ?: initialLang)
     }
 
-
-    var currentView by remember { mutableStateOf("welcome") }
-    var isSettingsScreenOpen by remember { mutableStateOf(false) }
-
-    var requestTimeout by remember { mutableFloatStateOf(10f) }
-
+    var selectedTab by remember { mutableStateOf("scan") }
     var isThemeDialogOpen by remember { mutableStateOf(false) }
-    var urlInput by remember { mutableStateOf("") }
-    var resText by remember { mutableStateOf("") }
-    var resTextColor by remember { mutableStateOf(Color.Unspecified) }
-    var safeText by remember { mutableStateOf("") }
-    var safeTextColor by remember { mutableStateOf(Color.Unspecified) }
-    var isLoading by remember { mutableStateOf(false) }
-    var requestBodyInput by remember { mutableStateOf("") }
-    var requestHeadersInput by remember { mutableStateOf("") }
+    var isLanguageDialogOpen by remember { mutableStateOf(false) }
+    var isResponseInspectorSheetOpen by remember { mutableStateOf(false) }
+    val inspectorSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-
-    var searchHistory by remember { mutableStateOf(setOf<String>()) }
-
-
-
-    LaunchedEffect(key1 = Unit) {
-        val sharedPref = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        try {
-            val savedHistory = sharedPref.getStringSet("local_search_history", emptySet())
-            searchHistory = savedHistory?.take(10)?.toSet() ?: emptySet()
-        } catch (_: Exception) {
-            searchHistory = emptySet()
+    var followRedirectsSetting by remember { mutableStateOf(sharedPref.getBoolean("redirects_setting", true)) }
+    var requestTimeoutSetting by remember {
+        mutableIntStateOf(
             try {
-                sharedPref.edit { remove("local_search_history") }
+                sharedPref.getInt("timeout_setting_int", 10)
             } catch (_: Exception) {
+                10
             }
-        }
+        )
+    }
+    var verifySslSetting by remember { mutableStateOf(sharedPref.getBoolean("verify_ssl_setting", true)) }
+    var ignoreSslErrorsSetting by remember { mutableStateOf(sharedPref.getBoolean("ignore_ssl_setting", false)) }
+    var customUserAgentSetting by remember {
+        mutableStateOf(sharedPref.getString("user_agent_setting", defaultUserAgent) ?: defaultUserAgent)
     }
 
+    var urlInput by remember { mutableStateOf("") }
+    var headersInput by remember { mutableStateOf("") }
+    var bodyInput by remember { mutableStateOf("") }
+
+    var resText by remember { mutableStateOf("") }
+    var safeText by remember { mutableStateOf("") }
+    var responseTimeText by remember { mutableStateOf("") }
+    var responseSizeText by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
 
     var responseBodyText by remember { mutableStateOf("") }
     var responseHeadersText by remember { mutableStateOf("") }
     var responseCookiesText by remember { mutableStateOf("") }
     var lastValidUrl by remember { mutableStateOf("") }
 
-    var searchQuery by remember { mutableStateOf("") }
+    val scanHistoryList = remember {
+        val savedHistory = sharedPref.getString("scan_history_items", "") ?: ""
+        val list = mutableStateListOf<String>()
+        if (savedHistory.isNotEmpty()) {
+            list.addAll(savedHistory.split("\n").filter { it.isNotBlank() })
+        }
+        list
+    }
 
-
-    val infoSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val historySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    var isHistorySheetOpen by remember { mutableStateOf(false) }
-    var isResponseInspectorSheetOpen by remember { mutableStateOf(false) }
-
-    var isScanPressed by remember { mutableStateOf(false) }
-
-
-    var userAgentInput by remember { mutableStateOf("GS.HTTP/1.0") }
-    var requestTimeoutText by remember { mutableStateOf("10") }
-    var followRedirectsSetting by remember { mutableStateOf(true) }
-    var selectedMethod by remember { mutableStateOf("GET") }
-
-    val scanScale by animateFloatAsState(
-        targetValue = if (isScanPressed) 0.9f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            stiffness = 450f,
-            dampingRatio = 0.75f
-        ),
-        label = "scan_scale"
-    )
-
-    LaunchedEffect(Unit) {
-        try {
-            trackEvent(context, scope, "app_open")
-        } catch (e: Exception) {
-            e.printStackTrace()
+    val saveHistoryToPrefs: () -> Unit = {
+        sharedPref.edit {
+            putString("scan_history_items", scanHistoryList.take(50).joinToString("\n"))
         }
     }
 
-    LaunchedEffect(Unit) {
-        try {
-            val sharedPref = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            userAgentInput =
-                sharedPref.getString("user_agent_setting", "GS.HTTP/1.0") ?: "GS.HTTP/1.0"
-            requestTimeoutText = sharedPref.getString("timeout_setting", "10") ?: "10"
-            followRedirectsSetting = sharedPref.getBoolean("redirects_setting", true)
-            selectedMethod = sharedPref.getString("method_setting", "GET") ?: "GET"
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
+    val httpMethods = listOf("GET", "POST", "PUT", "HEAD", "DELETE", "PATCH", "OPTIONS", "TRACE", "CONNECT")
+    var selectedMethodIndex by remember { mutableIntStateOf(0) }
+    val selectedMethod = httpMethods[selectedMethodIndex]
 
     val isDark = when (themeSetting) {
         "dark" -> true
         "light" -> false
-        else -> androidx.compose.foundation.isSystemInDarkTheme()
+        else -> isSystemInDarkTheme()
     }
 
-    val palette = if (isDark) {
-        object : MonochromeColors {
-            override val bgPrimary = Color(0xFF000000)
-            override val bgSecondary = Color(0xFF111111)
-            override val bgElevated = Color(0xFF1E1E1E)
-            override val textPrimary = Color(0xFFFFFFFF)
-            override val textSecondary = Color(0xFF888888)
-            override val accent = Color(0xFFFFFFFF)
-            override val line = Color(0xFF333333)
-        }
-    } else {
-        object : MonochromeColors {
-            override val bgPrimary = Color(0xFFFFFFFF)
-            override val bgSecondary = Color(0xFFF4F4F4)
-            override val bgElevated = Color(0xFFE5E5E5)
-            override val textPrimary = Color(0xFF000000)
-            override val textSecondary = Color(0xFF777777)
-            override val accent = Color(0xFF000000)
-            override val line = Color(0xFFDDDDDD)
-        }
-    }
+    val screenBg = if (isMaterialYou) MaterialTheme.colorScheme.background else if (isDark) Color(0xFF0A0A0A) else Color(0xFFFAFAFA)
+    val textColorPrimary = if (isDark) Color.White else Color(0xFF1C1B1F)
+    val textColorSecondary = if (isDark) Color.Gray else Color(0xFF5E5E62)
+    val cardBgColor = if (isMaterialYou) MaterialTheme.colorScheme.surfaceContainer else if (isDark) Color(0xFF1A1A1A) else Color(0xFFEEEEEE)
+    val lineColor = if (isDark) Color(0xFF2E2E35) else Color(0xFFD0D0D8)
+    val monochromeAccent = if (isMaterialYou) MaterialTheme.colorScheme.primary else if (isDark) Color.White else Color.Black
+    val monochromeOnAccent = if (isMaterialYou) MaterialTheme.colorScheme.onPrimary else if (isDark) Color.Black else Color.White
+    val monochromeSecondary = if (isMaterialYou) MaterialTheme.colorScheme.secondary else if (isDark) Color(0xFF888888) else Color(0xFF666666)
 
-    resTextColor = palette.textPrimary
-    safeTextColor = palette.textSecondary
-
-    val switchView: (String) -> Unit = { target ->
-        scope.launch {
-            try {
-                if (target == "main") trackEvent(context, scope, "view_scan_screen")
-                currentView = target
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+    LaunchedEffect(Unit) {
+        try {
+            trackEvent(context, scope, "app_open")
+        } catch (_: Exception) {
         }
     }
 
     val runScan: () -> Unit = {
-        searchQuery = ""
         val url = urlInput.trim()
         val hasSpaces = url.contains(" ")
         val isInvalidProtocol = (url.startsWith("https:/") && !url.startsWith("https://")) ||
@@ -283,575 +181,342 @@ fun MainAppScreen(
         if (url.isEmpty() || hasSpaces || isInvalidProtocol) {
             resText = context.getString(R.string.status_error)
             safeText = context.getString(R.string.status_invalid)
+            responseTimeText = ""
+            responseSizeText = ""
             isLoading = false
         } else {
             try {
                 trackEvent(context, scope, "run_scan_action")
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (_: Exception) {
             }
+
             isLoading = true
             resText = ""
             safeText = ""
+            responseTimeText = ""
+            responseSizeText = ""
             responseBodyText = ""
             responseHeadersText = ""
             responseCookiesText = ""
             lastValidUrl = ""
 
-            val updatedHistory = (setOf(url) + searchHistory).take(10).toSet()
-            searchHistory = updatedHistory
-
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val sharedPref = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                    sharedPref.edit {
-                        remove("local_search_history")
-                        putStringSet("local_search_history", updatedHistory)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-
             scope.launch(Dispatchers.IO) {
                 val fullUrl = if (url.startsWith("http")) url else "https://$url"
-                val currentAgent = if (userAgentInput.isBlank()) "GS.HTTP/1.0" else userAgentInput
-                val timeoutLong = requestTimeout.toLong().coerceAtLeast(1L)
+                val startTimeNs = System.nanoTime()
 
-                try {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(timeoutLong, TimeUnit.SECONDS)
-                        .readTimeout(timeoutLong, TimeUnit.SECONDS)
-                        .followRedirects(followRedirectsSetting)
-                        .build()
+                if (selectedMethod == "CONNECT") {
+                    try {
+                        val uri = URI(fullUrl)
+                        val host = uri.host ?: throw IllegalArgumentException("Invalid host")
+                        val port = if (uri.port != -1) uri.port else if (uri.scheme == "http") 80 else 443
 
-                    val requestBuilder = Request.Builder()
-                        .url(fullUrl)
-                        .header("User-Agent", currentAgent)
+                        Socket().use { socket ->
+                            socket.connect(InetSocketAddress(host, port), requestTimeoutSetting * 1000)
+                        }
+                        val elapsedMs = (System.nanoTime() - startTimeNs) / 1_000_000
 
+                        withContext(Dispatchers.Main) {
+                            resText = "CONNECT 200"
+                            safeText = "${context.getString(R.string.status_connected)} ($host:$port)"
+                            responseTimeText = "$elapsedMs ms"
+                            responseSizeText = "0 B"
+                            lastValidUrl = fullUrl
+                            responseBodyText = "TCP connection established successfully to $host:$port in $elapsedMs ms."
+                            responseHeadersText = "Host: $host\nPort: $port\nProtocol: TCP"
+                            responseCookiesText = context.getString(R.string.cookies_empty)
+                            scanHistoryList.add(0, "[CONNECT] $host:$port -> 200 OK ($elapsedMs ms)")
+                            saveHistoryToPrefs()
+                        }
+                    } catch (_: IllegalArgumentException) {
+                        withContext(Dispatchers.Main) {
+                            resText = context.getString(R.string.status_error)
+                            safeText = context.getString(R.string.status_invalid)
+                        }
+                    } catch (_: IOException) {
+                        withContext(Dispatchers.Main) {
+                            resText = context.getString(R.string.status_error)
+                            safeText = context.getString(R.string.status_no_server)
+                        }
+                    } finally {
+                        withContext(Dispatchers.Main) {
+                            isLoading = false
+                        }
+                    }
 
-                    if (requestHeadersInput.isNotBlank()) {
-                        requestHeadersInput.lines().forEach { line ->
-                            val parts = line.split(":", limit = 2)
-                            if (parts.size == 2) {
-                                val key = parts[0].trim()
-                                val value = parts[1].trim()
-                                if (key.isNotEmpty()) {
-                                    requestBuilder.addHeader(key, value)
+                } else {
+                    try {
+                        val timeoutLong = requestTimeoutSetting.toLong().coerceAtLeast(1L)
+                        val clientBuilder = OkHttpClient.Builder()
+                            .connectTimeout(timeoutLong, TimeUnit.SECONDS)
+                            .readTimeout(timeoutLong, TimeUnit.SECONDS)
+                            .followRedirects(followRedirectsSetting)
+                        if (ignoreSslErrorsSetting && !verifySslSetting) {
+                            try {
+                                val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
+                                    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+                                    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+                                    override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+                                })
+                                val sslContext = SSLContext.getInstance("TLS")
+                                sslContext.init(null, trustAllCerts, SecureRandom())
+                                clientBuilder.sslSocketFactory(
+                                    sslContext.socketFactory,
+                                    trustAllCerts[0] as X509TrustManager
+                                )
+                                clientBuilder.hostnameVerifier { _, _ -> true }
+                            } catch (_: Exception) {
+                            }
+                        }
+
+                        val activeUserAgent = customUserAgentSetting.ifBlank { defaultUserAgent }
+                        val client = clientBuilder.build()
+                        val requestBuilder = Request.Builder()
+                            .url(fullUrl)
+                            .header("User-Agent", activeUserAgent)
+                        if (headersInput.isNotBlank()) {
+                            headersInput.lines().forEach { line ->
+                                val colonIndex = line.indexOf(':')
+                                if (colonIndex > 0) {
+                                    val key = line.substring(0, colonIndex).trim()
+                                    val value = line.substring(colonIndex + 1).trim()
+                                    if (key.isNotEmpty()) {
+                                        requestBuilder.header(key, value)
+                                    }
                                 }
                             }
                         }
-                    }
-
-
-                    val mediaType = "application/json; charset=utf-8".toMediaType()
-                    val bodyBytes = requestBodyInput.toByteArray(Charsets.UTF_8)
-                    val requestBody = bodyBytes.toRequestBody(mediaType)
-
-
-
-                    when (selectedMethod) {
-                        "GET" -> requestBuilder.get()
-                        "HEAD" -> requestBuilder.head()
-
-
-                        "POST" -> requestBuilder.post(requestBody)
-                        "PUT" -> requestBuilder.put(requestBody)
-                        "DELETE" -> requestBuilder.delete(requestBody)
-                        "PATCH" -> requestBuilder.patch(requestBody)
-
-
-                        "OPTIONS" -> requestBuilder.method("OPTIONS", null)
-
-                        "TRACE" -> {
-                            requestBuilder.removeHeader("Content-Type")
-                            requestBuilder.method("TRACE", null)
-                        }
-
-                        "CONNECT" -> {
-                            val emptyConnectBody = ByteArray(0).toRequestBody(null)
-                            requestBuilder.method("CONNECT", emptyConnectBody)
-                        }
-                    }
-
-
-
-                    val startTime = System.currentTimeMillis()
-
-                    client.newCall(requestBuilder.build()).execute().use { response ->
-                        val duration = System.currentTimeMillis() - startTime
-
-                        val code = response.code
-                        val protocol = response.protocol
-                        val isHttps = response.request.url.isHttps
-
-
-                        val body = response.body?.string() ?: ""
-
-
-                        val bodySizeInBytes = body.toByteArray(Charsets.UTF_8).size
-                        val sizeText = if (bodySizeInBytes >= 1024) {
-                            String.format("%.2f KB", bodySizeInBytes / 1024.0)
+                        val trimmedBody = bodyInput.trim()
+                        val isJson = trimmedBody.startsWith("{") || trimmedBody.startsWith("[")
+                        val mediaType = if (isJson) {
+                            "application/json; charset=utf-8".toMediaType()
                         } else {
-                            "$bodySizeInBytes Bytes"
+                            "text/plain; charset=utf-8".toMediaType()
                         }
-
-
-                        val protocolLine = "${protocol.toString().uppercase()} $code ${response.message}"
-                        val headers = protocolLine + "\n" + response.headers.joinToString("\n") { "${it.first}: ${it.second}" }
-
-                        val cookiesList = response.headers("Set-Cookie")
-                        val cookies = if (cookiesList.isNotEmpty()) {
-                            cookiesList.joinToString("\n")
-                        } else {
-                            context.getString(R.string.cookies_empty)
+                        val requestBody = bodyInput.toByteArray(Charsets.UTF_8).toRequestBody(mediaType)
+                        when (selectedMethod) {
+                            "GET" -> requestBuilder.get()
+                            "POST" -> requestBuilder.post(requestBody)
+                            "PUT" -> requestBuilder.put(requestBody)
+                            "HEAD" -> requestBuilder.head()
+                            "DELETE" -> requestBuilder.delete(requestBody)
+                            "PATCH" -> requestBuilder.patch(requestBody)
+                            "OPTIONS" -> requestBuilder.method("OPTIONS", null)
+                            "TRACE" -> requestBuilder.method("TRACE", null)
                         }
-
-                        withContext(Dispatchers.Main) {
-
-                            resText = "HTTP $code (${duration}ms, $sizeText)"
-
-                            safeText = if (isHttps) {
-                                context.getString(R.string.status_ssl)
+                        client.newCall(requestBuilder.build()).execute().use { response ->
+                            val code = response.code
+                            val bodyBytes = response.body?.bytes() ?: ByteArray(0)
+                            val elapsedMs = (System.nanoTime() - startTimeNs) / 1_000_000
+                            val isHttps = response.request.url.isHttps
+                            val protocolLine = "${response.protocol.toString().uppercase()} $code ${response.message}"
+                            val headersStr = protocolLine + "\n" + response.headers.joinToString("\n") { "${it.first}: ${it.second}" }
+                            val cookiesList = response.headers("Set-Cookie")
+                            val cookiesStr = if (cookiesList.isNotEmpty()) {
+                                cookiesList.joinToString("\n")
                             } else {
-                                context.getString(R.string.status_http)
+                                context.getString(R.string.cookies_empty)
                             }
-
-                            responseBodyText = body
-                            responseHeadersText = headers
-                            responseCookiesText = cookies
-                            lastValidUrl = fullUrl
+                            withContext(Dispatchers.Main) {
+                                resText = "HTTP $code"
+                                safeText = if (isHttps) {
+                                    context.getString(R.string.status_ssl)
+                                } else {
+                                    context.getString(R.string.status_http)
+                                }
+                                responseTimeText = "$elapsedMs ms"
+                                responseSizeText = formatBytesSize(bodyBytes.size.toLong())
+                                lastValidUrl = fullUrl
+                                responseBodyText = bodyBytes.toString(Charsets.UTF_8)
+                                responseHeadersText = headersStr
+                                responseCookiesText = cookiesStr
+                                scanHistoryList.add(0, "[$selectedMethod] $fullUrl -> HTTP $code ($elapsedMs ms)")
+                                saveHistoryToPrefs()
+                            }
+                        }
+                    } catch (_: IllegalArgumentException) {
+                        withContext(Dispatchers.Main) {
+                            resText = context.getString(R.string.status_error)
+                            safeText = context.getString(R.string.status_invalid)
+                        }
+                    } catch (_: IOException) {
+                        withContext(Dispatchers.Main) {
+                            resText = context.getString(R.string.status_error)
+                            safeText = context.getString(R.string.status_no_server)
+                        }
+                    } catch (_: Exception) {
+                        withContext(Dispatchers.Main) {
+                            resText = context.getString(R.string.status_error)
+                            safeText = context.getString(R.string.status_error)
+                        }
+                    } finally {
+                        withContext(Dispatchers.Main) {
+                            isLoading = false
                         }
                     }
 
-                } catch (_: IllegalArgumentException) {
-                    withContext(Dispatchers.Main) {
-                        resText = context.getString(R.string.status_error)
-                        safeText = context.getString(R.string.status_invalid)
-                    }
-                } catch (_: java.io.IOException) {
-                    withContext(Dispatchers.Main) {
-                        resText = context.getString(R.string.status_error)
-                        safeText = context.getString(R.string.status_no_server)
-                    }
-                } catch (_: Exception) {
-                    withContext(Dispatchers.Main) {
-                        resText = context.getString(R.string.status_error)
-                        safeText = context.getString(R.string.status_error)
-                    }
-                } finally {
-                    withContext(Dispatchers.Main) {
-                        isLoading = false
-                    }
                 }
             }
         }
     }
-
-
-    var dragAmountSum by remember { mutableStateOf(0f) }
-
+    var lastBackPressTime by remember { mutableLongStateOf(0L) }
+    val exitSwipeText = stringResource(id = R.string.exit_swipe)
+    BackHandler(enabled = !isThemeDialogOpen && !isLanguageDialogOpen) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastBackPressTime < 2000) {
+            (context as? Activity)?.finish()
+        } else {
+            Toast.makeText(context, exitSwipeText, Toast.LENGTH_SHORT).show()
+            lastBackPressTime = currentTime
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bgPrimary)
-            .pointerInput(currentView) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragAmountSum = 0f },
-                    onHorizontalDrag = { _, dragAmount ->
-                        dragAmountSum += dragAmount
-                    },
-                    onDragEnd = {
-                        val threshold = 50f
-                        if (dragAmountSum > threshold) {
-                            if (currentView == "main") {
-                                switchView("welcome")
-                            }
-                        } else if (dragAmountSum < -threshold) {
-                            if (currentView == "welcome") {
-                                switchView("main")
+            .background(screenBg)
+    ) {
+        AnimatedContent(
+            targetState = selectedTab,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
+                        fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+            },
+            label = "main_tabs"
+        ) { tab ->
+            when (tab) {
+                "scan" -> {
+                    AndroidScanTabContent(
+                        isDark = isDark,
+                        isMaterialYou = isMaterialYou,
+                        isCompactPhone = isCompactPhone,
+                        screenBg = screenBg,
+                        monochromeAccent = monochromeAccent,
+                        monochromeOnAccent = monochromeOnAccent,
+                        monochromeSecondary = monochromeSecondary,
+                        cardBgColor = cardBgColor,
+                        httpMethods = httpMethods,
+                        selectedMethodIndex = selectedMethodIndex,
+                        onMethodIndexChange = { selectedMethodIndex = it },
+                        urlInput = urlInput,
+                        onUrlInputChange = { urlInput = it },
+                        headersInput = headersInput,
+                        onHeadersInputChange = { headersInput = it },
+                        bodyInput = bodyInput,
+                        onBodyInputChange = { bodyInput = it },
+                        onClearFields = {
+                            urlInput = ""
+                            headersInput = ""
+                            bodyInput = ""
+                            resText = ""
+                            safeText = ""
+                            responseTimeText = ""
+                            responseSizeText = ""
+                            lastValidUrl = ""
+                        },
+                        resText = resText,
+                        safeText = safeText,
+                        responseTimeText = responseTimeText,
+                        responseSizeText = responseSizeText,
+                        isLoading = isLoading,
+                        lastValidUrl = lastValidUrl,
+                        onOpenInspector = { isResponseInspectorSheetOpen = true },
+                        onRunScan = runScan,
+                        onOpenBrowser = {
+                            try {
+                                val browserIntent = Intent(Intent.ACTION_VIEW, lastValidUrl.toUri())
+                                context.startActivity(browserIntent)
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
                         }
-                    }
-                )
-            }
-    ) {
-        val context = LocalContext.current
-        var lastBackPressTime by remember { mutableStateOf(0L) }
-
-
-        val exitSwipeText = stringResource(id = R.string.exit_swipe)
-
-
-        BackHandler(enabled = true) {
-            val currentTime = System.currentTimeMillis()
-
-            if (currentTime - lastBackPressTime < 2000) {
-                (context as? android.app.Activity)?.finish()
-            } else {
-
-                Toast.makeText(
-                    context,
-                    exitSwipeText,
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                lastBackPressTime = currentTime
-            }
-        }
-
-
-        if (currentView == "welcome") {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 8.dp, end = 24.dp)
-                ) {
-                    IconButton(
-                        onClick = { isInfoDialogVisible = true },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = "Показать меню",
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                    )
                 }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(320.dp)
-                        .align(Alignment.Center)
-                ) {
-
-
-                    Spacer(modifier = Modifier.weight(0.3f))
-
-
-
-
-                    Box(
-                        modifier = Modifier
-                            .size(140.dp)
-                            .clip(CircleShape)
-                            .background(palette.textPrimary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_gs_ht),
-                            contentDescription = "Аватар",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-
-
-                    Spacer(modifier = Modifier.weight(1f))
-                    Spacer(modifier = Modifier.height(32.dp))
+                "history" -> {
+                    HistoryScreen(
+                        isDark = isDark,
+                        isMaterialYou = isMaterialYou,
+                        scanHistoryList = scanHistoryList,
+                        cardBgColor = cardBgColor,
+                        textColorPrimary = textColorPrimary,
+                        monochromeAccent = monochromeAccent,
+                        onClearHistory = {
+                            scanHistoryList.clear()
+                            saveHistoryToPrefs()
+                        }
+                    )
                 }
-            }
-        } else if (currentView == "main") {
-
-            val methodsList = listOf(
-                "GET",
-                "POST",
-                "HEAD",
-                "PUT",
-                "DELETE",
-                "PATCH",
-                "OPTIONS",
-                "TRACE",
-                "CONNECT"
-            )
-            val pagerState = rememberPagerState(
-                pageCount = { methodsList.size }
-            )
-
-
-
-            LaunchedEffect(pagerState.currentPage) {
-                selectedMethod = methodsList[pagerState.currentPage]
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { isHistorySheetOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = "History",
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = { isSettingsScreenOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .width(320.dp)
-                        .align(Alignment.TopCenter)
-                        .padding(top = 100.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-
-
-                    ScrollableTabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        containerColor = Color.Transparent,
-                        contentColor = palette.textPrimary,
-                        edgePadding = 0.dp,
-                        indicator = { tabPositions ->
-                            if (pagerState.currentPage < tabPositions.size) {
-                                TabRowDefaults.SecondaryIndicator(
-                                    modifier = Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
-                                    color = palette.textPrimary,
-                                    height = 3.dp
-                                )
-
+                "settings" -> {
+                    SettingsScreen(
+                        isDark = isDark,
+                        isMaterialYou = isMaterialYou,
+                        onMaterialYouChange = onMaterialYouChange,
+                        cardBgColor = cardBgColor,
+                        textColorPrimary = textColorPrimary,
+                        monochromeAccent = monochromeAccent,
+                        monochromeSecondary = monochromeSecondary,
+                        followRedirectsSetting = followRedirectsSetting,
+                        onFollowRedirectsChange = {
+                            followRedirectsSetting = it
+                            sharedPref.edit { putBoolean("redirects_setting", it) }
+                        },
+                        requestTimeoutSetting = requestTimeoutSetting,
+                        onRequestTimeoutChange = {
+                            requestTimeoutSetting = it
+                            sharedPref.edit { putInt("timeout_setting_int", it) }
+                        },
+                        verifySslSetting = verifySslSetting,
+                        onVerifySslChange = {
+                            verifySslSetting = it
+                            sharedPref.edit { putBoolean("verify_ssl_setting", it) }
+                            if (it) {
+                                ignoreSslErrorsSetting = false
+                                sharedPref.edit { putBoolean("ignore_ssl_setting", false) }
                             }
                         },
-                        divider = {}
-                    ) {
-                        methodsList.forEachIndexed { index, method ->
-                            val isSelected = pagerState.currentPage == index
-                            val scope = rememberCoroutineScope()
-                            Tab(
-                                selected = isSelected,
-                                onClick = {
-
-                                    scope.launch { pagerState.animateScrollToPage(index) }
-                                },
-                                text = {
-                                    Text(
-                                        text = method,
-                                        fontSize = 14.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) palette.textPrimary else palette.textSecondary
-                                    )
-                                }
-                            )
+                        ignoreSslErrorsSetting = ignoreSslErrorsSetting,
+                        onIgnoreSslChange = {
+                            ignoreSslErrorsSetting = it
+                            sharedPref.edit { putBoolean("ignore_ssl_setting", it) }
+                            if (it) {
+                                verifySslSetting = false
+                                sharedPref.edit { putBoolean("verify_ssl_setting", false) }
+                            }
+                        },
+                        customUserAgentSetting = customUserAgentSetting,
+                        defaultUserAgent = defaultUserAgent,
+                        onUserAgentChange = {
+                            customUserAgentSetting = it
+                            sharedPref.edit { putString("user_agent_setting", it) }
+                        },
+                        onOpenThemeScreen = { isThemeDialogOpen = true },
+                        onOpenLanguageScreen = { isLanguageDialogOpen = true },
+                        onClearData = {
+                            scanHistoryList.clear()
+                            saveHistoryToPrefs()
+                            urlInput = ""
+                            headersInput = ""
+                            bodyInput = ""
+                            resText = ""
+                            safeText = ""
+                            responseTimeText = ""
+                            responseSizeText = ""
+                            responseBodyText = ""
+                            responseHeadersText = ""
+                            responseCookiesText = ""
+                            lastValidUrl = ""
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    HorizontalPager(
-                        state = pagerState,
-                        verticalAlignment = Alignment.Top,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) { page ->
-                        val currentMethodForPage = methodsList[page]
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight()
-                                .padding(top = 0.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-
-
-                            TextField(
-                                value = urlInput,
-                                onValueChange = { urlInput = it },
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.placeholder_url),
-                                        color = palette.textSecondary.copy(alpha = 0.7f)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    disabledContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = palette.textPrimary,
-                                    unfocusedIndicatorColor = palette.line,
-                                    focusedTextColor = palette.textPrimary,
-                                    unfocusedTextColor = palette.textPrimary
-                                )
-                            )
-
-
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-
-                            if (currentMethodForPage != "CONNECT") {
-                                TextField(
-                                    value = requestHeadersInput,
-                                    onValueChange = { requestHeadersInput = it },
-                                    placeholder = {
-                                        Text(
-                                            "Headers (Key: Value на новой строке)",
-                                            color = palette.textSecondary.copy(alpha = 0.7f)
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    maxLines = 3,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        disabledContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = palette.textPrimary,
-                                        unfocusedIndicatorColor = palette.line,
-                                        focusedTextColor = palette.textPrimary,
-                                        unfocusedTextColor = palette.textPrimary
-                                    )
-                                )
-                            }
-
-
-                            val methodsWithBody = listOf("POST", "PUT", "PATCH", "DELETE")
-                            if (currentMethodForPage in methodsWithBody) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                TextField(
-                                    value = requestBodyInput,
-                                    onValueChange = { requestBodyInput = it },
-                                    placeholder = {
-                                        Text(
-                                            "Request Body (JSON / Text)",
-                                            color = palette.textSecondary.copy(alpha = 0.7f)
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    maxLines = 5,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        disabledContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = palette.textPrimary,
-                                        unfocusedIndicatorColor = palette.line,
-                                        focusedTextColor = palette.textPrimary,
-                                        unfocusedTextColor = palette.textPrimary
-                                    )
-                                )
-                            }
-
-
-                            if (!isLoading && resText.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Text(
-                                    text = resText,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = resTextColor,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = safeText,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = safeTextColor,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
-
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 100.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-
-                    if (!isLoading && lastValidUrl.isNotEmpty()) {
-                        Button(
-                            onClick = {
-                                try {
-                                    val browserIntent =
-                                        Intent(Intent.ACTION_VIEW, lastValidUrl.toUri())
-                                    context.startActivity(browserIntent)
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.bgElevated,
-                                contentColor = palette.textPrimary
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.width(320.dp).height(56.dp)
-                                .border(1.dp, palette.line, RoundedCornerShape(16.dp))
-                        ) {
-                            Text(
-                                stringResource(R.string.btn_open_browser),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
-                        Button(
-                            onClick = { isResponseInspectorSheetOpen = true },
-                            modifier = Modifier.width(320.dp).height(56.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.bgSecondary,
-                                contentColor = palette.textPrimary
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(
-                                stringResource(R.string.btn_search_data),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                    }
-
-                    if (isLoading) {
-                        Box(
-                            modifier = Modifier.height(56.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = palette.textPrimary,
-                                strokeWidth = 4.dp,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                    } else {
-                        AnimatedButton(
-                            text = stringResource(R.string.btn_scan),
-                            textColor = palette.bgPrimary,
-                            bgColor = palette.textPrimary,
-                            scale = scanScale,
-                            onPressDown = { isScanPressed = true },
-                            onPressUp = { isScanPressed = false }
-                        ) { runScan() }
-                    }
+                "info" -> {
+                    InfoScreen(
+                        isDark = isDark,
+                        isMaterialYou = isMaterialYou,
+                        version = appVersion,
+                        cardBgColor = cardBgColor,
+                        textColorPrimary = textColorPrimary,
+                        monochromeAccent = monochromeAccent,
+                        uriHandler = uriHandler
+                    )
                 }
             }
         }
@@ -860,284 +525,549 @@ fun MainAppScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 12.dp, start = 12.dp, end = 12.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .shadow(elevation = 10.dp, shape = RoundedCornerShape(32.dp))
-                    .background(
-                        color = palette.bgSecondary,
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                    .border(1.dp, palette.line, RoundedCornerShape(32.dp))
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .shadow(elevation = 10.dp, shape = CircleShape)
+                    .background(color = cardBgColor, shape = CircleShape)
+                    .border(1.dp, lineColor, CircleShape)
+                    .padding(horizontal = if (isCompactPhone) 4.dp else 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactPhone) 2.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val isHomeSelected = currentView == "welcome"
-                Button(
-                    onClick = { switchView("welcome") },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isHomeSelected) palette.bgElevated else Color.Transparent,
-                        contentColor = if (isHomeSelected) palette.textPrimary else palette.textSecondary
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Home,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.nav_home),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                val isScannerSelected = currentView == "main"
-                Button(
-                    onClick = { switchView("main") },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isScannerSelected) palette.bgElevated else Color.Transparent,
-                        contentColor = if (isScannerSelected) palette.textPrimary else palette.textSecondary
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.nav_scanner),
-
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                CapsuleNavItem(
+                    icon = Icons.Default.Search,
+                    label = stringResource(R.string.nav_scanner),
+                    isSelected = selectedTab == "scan",
+                    isMaterialYou = isMaterialYou,
+                    isCompactPhone = isCompactPhone,
+                    isDark = isDark,
+                    textColorPrimary = textColorPrimary,
+                    textColorSecondary = textColorSecondary,
+                    onClick = { selectedTab = "scan" }
+                )
+                CapsuleNavItem(
+                    icon = Icons.Default.History,
+                    label = stringResource(R.string.nav_history),
+                    isSelected = selectedTab == "history",
+                    isMaterialYou = isMaterialYou,
+                    isCompactPhone = isCompactPhone,
+                    isDark = isDark,
+                    textColorPrimary = textColorPrimary,
+                    textColorSecondary = textColorSecondary,
+                    onClick = { selectedTab = "history" }
+                )
+                CapsuleNavItem(
+                    icon = Icons.Default.Settings,
+                    label = stringResource(R.string.nav_settings),
+                    isSelected = selectedTab == "settings",
+                    isMaterialYou = isMaterialYou,
+                    isCompactPhone = isCompactPhone,
+                    isDark = isDark,
+                    textColorPrimary = textColorPrimary,
+                    textColorSecondary = textColorSecondary,
+                    onClick = { selectedTab = "settings" }
+                )
+                CapsuleNavItem(
+                    icon = Icons.Default.Info,
+                    label = stringResource(R.string.nav_info),
+                    isSelected = selectedTab == "info",
+                    isMaterialYou = isMaterialYou,
+                    isCompactPhone = isCompactPhone,
+                    isDark = isDark,
+                    textColorPrimary = textColorPrimary,
+                    textColorSecondary = textColorSecondary,
+                    onClick = { selectedTab = "info" }
+                )
             }
         }
-        val uriHandler = LocalUriHandler.current
-
-        if (isInfoDialogVisible) {
-            InfoBottomSheetDialog(
-                version = "1.0.7",
-                sheetState = infoSheetState,
-                bgColor = palette.bgSecondary,
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                lineColor = palette.line,
-                uriHandler = uriHandler,
-                onDismiss = {
-                    isInfoDialogVisible = false
-                }
-            )
-        }
-
-
-
-        AnimatedVisibility(
-            visible = isSettingsScreenOpen,
-
-            enter = fadeIn(animationSpec = tween(durationMillis = 300)) + slideInHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                initialOffsetX = { fullWidth -> fullWidth }
-            ),
-
-            exit = fadeOut(animationSpec = tween(durationMillis = 300)) + slideOutHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                targetOffsetX = { fullWidth -> fullWidth }
-            )
-        ) {
-
-            BackHandler(enabled = isSettingsScreenOpen) {
-                isSettingsScreenOpen = false
-            }
-
-            SettingsScreen(
-                version = "1.0.7",
-                bgColor = palette.bgSecondary,
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                lineColor = palette.line,
-                uriHandler = LocalUriHandler.current,
-                themeSetting = themeSetting,
-                onBackClick = { isSettingsScreenOpen = false },
-                onThemeClick = { isThemeDialogOpen = true },
-                onLanguageClick = { isLanguageDialogOpen = true },
-                onClearHistory = { searchHistory = emptySet() }
-            )
-        }
-
-
-        if (isHistorySheetOpen) {
-            HistorySheetOpenDialog(
-                version = "1.0.7",
-                historySheetState = historySheetState,
-                searchHistory = searchHistory.toList(),
-                bgColor = palette.bgSecondary,
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                lineColor = palette.line,
-                onUrlSelected = { selectedUrl ->
-                    urlInput = selectedUrl
-                },
-                onClearHistory = {
-                    searchHistory = emptySet()
-                    urlInput = ""
-                    resText = ""
-                    safeText = ""
-                    searchHistory = emptySet()
-                },
-                onDismiss = { isHistorySheetOpen = false }
-            )
-        }
-
-
         if (isResponseInspectorSheetOpen) {
             ResponseInspectorSheet(
-                version = "1.0.7",
-                sheetState = sheetState,
-                bgColor = palette.bgSecondary,
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                lineColor = palette.line,
+                version = appVersion,
+                sheetState = inspectorSheetState,
+                isDark = isDark,
+                isMaterialYou = isMaterialYou,
+                bgColor = cardBgColor,
+                textColorPrimary = textColorPrimary,
+                textColorSecondary = textColorSecondary,
+                lineColor = lineColor,
+                monochromeAccent = monochromeAccent,
+                monochromeOnAccent = monochromeOnAccent,
                 lastValidUrl = lastValidUrl,
                 responseBodyText = responseBodyText,
                 responseHeadersText = responseHeadersText,
                 responseCookiesText = responseCookiesText,
-                currentLanguage = currentLanguage,
                 onDismiss = { isResponseInspectorSheetOpen = false }
             )
         }
-
-
-        fun handleThemeChange(newTheme: String) {
-            try {
-                onThemeChange(newTheme)
-                saveSetting("theme_setting", newTheme)
-                isThemeDialogOpen = false
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(
-                    context,
-                    "Ошибка при смене темы",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-
-
-
-
         AnimatedVisibility(
             visible = isThemeDialogOpen,
-            enter = fadeIn(animationSpec = tween(durationMillis = 300)) + slideInHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                initialOffsetX = { fullWidth -> fullWidth }
-            ),
-            exit = fadeOut(animationSpec = tween(durationMillis = 300)) + slideOutHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                targetOffsetX = { fullWidth -> fullWidth }
-            )
+            enter = fadeIn(tween(250)) + slideInHorizontally(tween(250)) { it },
+            exit = fadeOut(tween(250)) + slideOutHorizontally(tween(250)) { it }
         ) {
-
-            BackHandler(enabled = isThemeDialogOpen) {
-                isThemeDialogOpen = false
-            }
-
+            BackHandler(enabled = isThemeDialogOpen) { isThemeDialogOpen = false }
             ThemeSelectionScreen(
                 themeSetting = themeSetting,
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                containerColor = palette.bgSecondary,
-                onThemeSelected = { themeCode ->
-                    handleThemeChange(themeCode)
+                isDark = isDark,
+                isMaterialYou = isMaterialYou,
+                cardBgColor = cardBgColor,
+                textColorPrimary = textColorPrimary,
+                monochromeAccent = monochromeAccent,
+                containerColor = screenBg,
+                onThemeSelected = {
+                    onThemeChange(it)
+                    isThemeDialogOpen = false
                 },
                 onBackClick = { isThemeDialogOpen = false }
             )
         }
-
-
-
-
-        fun saveLanguage(lang: String, context: Context) {
-            try {
-
-                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit {
-                    putString("app_lang", lang)
-                }
-
-
-                currentLanguage = lang
-                isLanguageDialogOpen = false
-
-
-                if (context is android.app.Activity) {
-                    context.intent?.let { intent ->
-                        context.finish()
-                        context.startActivity(intent)
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(
-                    context,
-                    "Ошибка смены языка",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-
-
-
         AnimatedVisibility(
             visible = isLanguageDialogOpen,
-            enter = fadeIn(animationSpec = tween(durationMillis = 300)) + slideInHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                initialOffsetX = { fullWidth -> fullWidth }
-            ),
-            exit = fadeOut(animationSpec = tween(durationMillis = 300)) + slideOutHorizontally(
-                animationSpec = tween(durationMillis = 300),
-                targetOffsetX = { fullWidth -> fullWidth }
-            )
+            enter = fadeIn(tween(250)) + slideInHorizontally(tween(250)) { it },
+            exit = fadeOut(tween(250)) + slideOutHorizontally(tween(250)) { it }
         ) {
-
-            BackHandler(enabled = isLanguageDialogOpen) {
-                isLanguageDialogOpen = false
-            }
-
+            BackHandler(enabled = isLanguageDialogOpen) { isLanguageDialogOpen = false }
             LanguageSelectionScreen(
-                textColorPrimary = palette.textPrimary,
-                textColorSecondary = palette.textSecondary,
-                containerColor = palette.bgSecondary,
+                isDark = isDark,
+                isMaterialYou = isMaterialYou,
+                cardBgColor = cardBgColor,
+                textColorPrimary = textColorPrimary,
+                monochromeAccent = monochromeAccent,
+                containerColor = screenBg,
                 currentLanguage = currentLanguage,
                 onLanguageSelected = { selectedLang ->
-                    saveLanguage(selectedLang, context)
+                    sharedPref.edit { putString("app_lang", selectedLang) }
+                    currentLanguage = selectedLang
+                    isLanguageDialogOpen = false
+                    (context as? Activity)?.recreate()
                 },
                 onBackClick = { isLanguageDialogOpen = false }
             )
         }
     }
 }
-
-
-
-
-
-
+@Composable
+private fun CapsuleNavItem(
+    icon: ImageVector,
+    label: String,
+    isSelected: Boolean,
+    isMaterialYou: Boolean,
+    isCompactPhone: Boolean,
+    isDark: Boolean,
+    textColorPrimary: Color,
+    textColorSecondary: Color,
+    onClick: () -> Unit
+) {
+    val activeBg = when {
+        isMaterialYou -> MaterialTheme.colorScheme.secondaryContainer
+        isDark -> Color.White.copy(alpha = 0.14f)
+        else -> Color.Black.copy(alpha = 0.08f)
+    }
+    val activeContent = when {
+        isMaterialYou -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> textColorPrimary
+    }
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isSelected) activeBg else Color.Transparent,
+            contentColor = if (isSelected) activeContent else textColorSecondary
+        ),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = if (isCompactPhone) 9.dp else 13.dp, vertical = 6.dp),
+        elevation = null
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(if (isCompactPhone) 18.dp else 20.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                fontSize = if (isCompactPhone) 9.sp else 10.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+@Composable
+private fun AndroidScanTabContent(
+    isDark: Boolean,
+    isMaterialYou: Boolean,
+    isCompactPhone: Boolean,
+    screenBg: Color,
+    monochromeAccent: Color,
+    monochromeOnAccent: Color,
+    monochromeSecondary: Color,
+    cardBgColor: Color,
+    httpMethods: List<String>,
+    selectedMethodIndex: Int,
+    onMethodIndexChange: (Int) -> Unit,
+    urlInput: String,
+    onUrlInputChange: (String) -> Unit,
+    headersInput: String,
+    onHeadersInputChange: (String) -> Unit,
+    bodyInput: String,
+    onBodyInputChange: (String) -> Unit,
+    onClearFields: () -> Unit,
+    resText: String,
+    safeText: String,
+    responseTimeText: String,
+    responseSizeText: String,
+    isLoading: Boolean,
+    lastValidUrl: String,
+    onOpenInspector: () -> Unit,
+    onRunScan: () -> Unit,
+    onOpenBrowser: () -> Unit
+) {
+    val selectedMethod = httpMethods[selectedMethodIndex]
+    val showHeadersField = selectedMethod != "CONNECT"
+    val showBodyField = selectedMethod in listOf("POST", "PUT", "DELETE", "PATCH")
+    val hasAnyInput = urlInput.isNotEmpty() || headersInput.isNotEmpty() || bodyInput.isNotEmpty()
+    val sidePadding = if (isCompactPhone) 14.dp else 20.dp
+    val fieldShape = if (isMaterialYou) RoundedCornerShape(18.dp) else RoundedCornerShape(12.dp)
+    val buttonShape = if (isMaterialYou) CircleShape else RoundedCornerShape(14.dp)
+    var isScanPressed by remember { mutableStateOf(false) }
+    val scanScale by animateFloatAsState(
+        targetValue = if (isScanPressed) 0.94f else 1.0f,
+        animationSpec = spring(stiffness = 450f, dampingRatio = 0.75f),
+        label = "scan_scale"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(screenBg)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        if (lastValidUrl.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 680.dp)
+                    .padding(horizontal = sidePadding, vertical = 10.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onOpenInspector,
+                    shape = buttonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isMaterialYou) MaterialTheme.colorScheme.secondaryContainer else monochromeAccent,
+                        contentColor = if (isMaterialYou) MaterialTheme.colorScheme.onSecondaryContainer else monochromeOnAccent
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_search_data),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp, start = sidePadding, end = sidePadding, bottom = 215.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.Start
+        ) {
+            ScrollableTabRow(
+                selectedTabIndex = selectedMethodIndex,
+                containerColor = Color.Transparent,
+                contentColor = monochromeAccent,
+                edgePadding = 0.dp,
+                divider = {},
+                indicator = { tabPositions ->
+                    if (selectedMethodIndex < tabPositions.size) {
+                        Box(
+                            modifier = Modifier
+                                .tabIndicatorOffset(tabPositions[selectedMethodIndex])
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(monochromeAccent)
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                httpMethods.forEachIndexed { index, method ->
+                    val isSelected = selectedMethodIndex == index
+                    val tabTextColor = when {
+                        isSelected -> monochromeAccent
+                        else -> Color.Gray.copy(alpha = 0.6f)
+                    }
+                    Tab(
+                        selected = isSelected,
+                        onClick = { onMethodIndexChange(index) },
+                        text = {
+                            Text(
+                                text = method,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = tabTextColor
+                            )
+                        }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = urlInput,
+                onValueChange = onUrlInputChange,
+                label = { Text("URL") },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.placeholder_url),
+                        color = Color.Gray.copy(alpha = 0.6f)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = fieldShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = if (isDark) Color.White else Color.Black,
+                    unfocusedTextColor = if (isDark) Color.White else Color.Black,
+                    focusedBorderColor = monochromeAccent,
+                    unfocusedBorderColor = monochromeSecondary.copy(alpha = 0.5f),
+                    focusedLabelColor = monochromeAccent
+                ),
+                textStyle = TextStyle(fontSize = 15.sp)
+            )
+            if (showHeadersField) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = headersInput,
+                    onValueChange = onHeadersInputChange,
+                    label = { Text("Headers") },
+                    placeholder = {
+                        Text(
+                            text = "Key: Value",
+                            color = Color.Gray.copy(alpha = 0.6f),
+                            fontSize = 13.sp
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = fieldShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = if (isDark) Color.White else Color.Black,
+                        unfocusedTextColor = if (isDark) Color.White else Color.Black,
+                        focusedBorderColor = monochromeAccent,
+                        unfocusedBorderColor = monochromeSecondary.copy(alpha = 0.5f),
+                        focusedLabelColor = monochromeAccent
+                    ),
+                    textStyle = TextStyle(fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                )
+            }
+            if (showBodyField) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = bodyInput,
+                    onValueChange = onBodyInputChange,
+                    label = { Text("Request Body (JSON / Text)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 6,
+                    shape = fieldShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = if (isDark) Color.White else Color.Black,
+                        unfocusedTextColor = if (isDark) Color.White else Color.Black,
+                        focusedBorderColor = monochromeAccent,
+                        unfocusedBorderColor = monochromeSecondary.copy(alpha = 0.5f),
+                        focusedLabelColor = monochromeAccent
+                    ),
+                    textStyle = TextStyle(fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                )
+            }
+            if (hasAnyInput) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onClearFields, shape = buttonShape) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = stringResource(R.string.btn_clear_fields),
+                            tint = monochromeAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.btn_clear_fields),
+                            color = monochromeAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            if (resText.isNotEmpty()) {
+                val badgeShape = if (isMaterialYou) CircleShape else RoundedCornerShape(8.dp)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = if (isMaterialYou) RoundedCornerShape(24.dp) else RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBgColor)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(monochromeAccent.copy(alpha = 0.15f))
+                                    .border(1.dp, monochromeAccent.copy(alpha = 0.4f), badgeShape)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = resText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = monochromeAccent
+                                )
+                            }
+                            if (safeText.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(badgeShape)
+                                        .background(monochromeSecondary.copy(alpha = 0.15f))
+                                        .border(1.dp, monochromeSecondary.copy(alpha = 0.4f), badgeShape)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = safeText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = monochromeSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (responseTimeText.isNotEmpty() || responseSizeText.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (responseTimeText.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(badgeShape)
+                                            .background(monochromeSecondary.copy(alpha = 0.12f))
+                                            .border(1.dp, monochromeSecondary.copy(alpha = 0.3f), badgeShape)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = responseTimeText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = monochromeSecondary
+                                        )
+                                    }
+                                }
+                                if (responseSizeText.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(badgeShape)
+                                            .background(monochromeSecondary.copy(alpha = 0.12f))
+                                            .border(1.dp, monochromeSecondary.copy(alpha = 0.3f), badgeShape)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = responseSizeText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = monochromeSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 680.dp)
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 84.dp, start = sidePadding, end = sidePadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (resText.isNotEmpty() && lastValidUrl.isNotEmpty()) {
+                Button(
+                    onClick = onOpenBrowser,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cardBgColor,
+                        contentColor = monochromeAccent
+                    ),
+                    shape = buttonShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_open_browser),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = monochromeAccent,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            } else {
+                AnimatedButton(
+                    text = stringResource(R.string.btn_scan),
+                    textColor = monochromeOnAccent,
+                    bgColor = monochromeAccent,
+                    scale = scanScale,
+                    onPressDown = { isScanPressed = true },
+                    onPressUp = { isScanPressed = false },
+                    onClick = onRunScan
+                )
+            }
+        }
+    }
+}
+private fun formatBytesSize(bytes: Long): String {
+    return when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+    }
+}

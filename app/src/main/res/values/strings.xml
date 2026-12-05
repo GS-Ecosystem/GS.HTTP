@@ -9,7 +9,7 @@
     <string name="ssl_section">Безопасность и SSL</string>
     <string name="developer">Разработчик: Георгий Смердов</string>
     <string name="version">Версия</string>
-    <string name="downloaded_from">Скачано: GitHub</string>
+    <string name="downloaded_from">Скачано: RuMarket</string>
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="source_code">Исходный код</string>
 
@@ -41,8 +41,8 @@
     <string name="ignore_ssl_sub">самоподписанные сертификаты</string>
     <string name="user_agent">User-Agent</string>
     <string name="user_agent_default">По умолчанию</string>
-    <string name="clear_history">Очистить историю ввода</string>
-
+    <string name="clear_short">Очистить</string>
+    <string name="clear_history">Очистить историю и ввод</string>
     <string name="theme_btn">Тема оформления</string>
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
@@ -67,6 +67,23 @@
 
     <string name="exit_swipe">Смахните ещё раз для выхода</string>
 
+    <string name="status_connected">TCP Порт открыт</string>
+    <string name="btn_copy">Скопировать</string>
+    <string name="btn_copied">Скопировано!</string>
+    <string name="btn_format_json">Форматировать JSON</string>
+    <string name="btn_clear_fields">Очистить ввод</string>
+    <string name="material_you_title">Стиль Material You</string>
+    <string name="material_you_desc">Динамические акцентные оттенки и мягкие формы элементов</string>
+    <string name="appearance_section">Оформление и язык</string>
+    <string name="nav_history">История</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_info">Инфо</string>
+    <string name="about_app_title">О приложении</string>
+    <string name="about_app_desc">GS HTTP — это легковесная и быстрая утилита, разработанная специально для веб-разработчиков, системных администраторов и всех, кто работает с API и сетевыми запросами.</string>
+    <string name="source_code_sub">Открытый репозиторий проекта на GitHub</string>
+    <string name="privacy_policy_sub">Условия обработки данных на основе 152-ФЗ «О персональных данных»</string>
+    <string name="developer_site_sub">Официальный веб-сайт GS Ecosystem</string>
+    <string name="info_more_section">Дополнительно</string>
 
     <string name="cancel">Отмена</string>
 </resources>

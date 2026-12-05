@@ -4,9 +4,15 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    // ... если есть другие плагины, тоже оставь их без версий
 }
 
+// Единая загрузка local.properties для подписи и ссылок
+val localProps = Properties().apply {
+    val propertiesFile = rootProject.file("local.properties")
+    if (propertiesFile.exists()) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
 
 android {
     namespace = "com.proxy.gshttp"
@@ -14,17 +20,10 @@ android {
 
     signingConfigs {
         create("release") {
-            val properties = Properties().apply {
-                val propertiesFile = rootProject.file("local.properties")
-                if (propertiesFile.exists()) {
-                    load(propertiesFile.inputStream())
-                }
-            }
-
             storeFile = rootProject.file("proto-gs-key-for-gshttp.jks")
-            storePassword = properties.getProperty("RELEASE_STORE_PASSWORD")
-            keyAlias = properties.getProperty("RELEASE_KEY_ALIAS")
-            keyPassword = properties.getProperty("RELEASE_KEY_PASSWORD")
+            storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD")
+            keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS")
+            keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD")
         }
     }
 
@@ -32,8 +31,19 @@ android {
         applicationId = "com.proxy.gshttp"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.7"
+        versionCode = 8
+        versionName = "1.0.8"
+
+        val urlGithub = localProps.getProperty("URL_GITHUB") ?: "https://github.com"
+        val urlPrivacyRu = localProps.getProperty("URL_PRIVACY_RU") ?: "https://gs-ht.ru"
+        val urlPrivacyEn = localProps.getProperty("URL_PRIVACY_EN") ?: "https://gs-ht.ru"
+        val urlSite = localProps.getProperty("URL_SITE") ?: "https://gs-ht.ru"
+
+        buildConfigField("String", "URL_GITHUB", "\"$urlGithub\"")
+        buildConfigField("String", "URL_PRIVACY_RU", "\"$urlPrivacyRu\"")
+        buildConfigField("String", "URL_PRIVACY_EN", "\"$urlPrivacyEn\"")
+        buildConfigField("String", "URL_SITE", "\"$urlSite\"")
+
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -57,10 +67,10 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
-
         kotlinCompilerExtensionVersion = "1.5.8"
     }
 
@@ -102,8 +112,5 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
-
-
