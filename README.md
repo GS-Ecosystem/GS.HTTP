@@ -2,7 +2,7 @@
 GS HTTP is a lightweight and fast utility designed for checking HTTP requests.
 * [**GS.HTTP** on APKPure](https://apkpure.com/ru/gs-http/com.proxy.gshttp)
 * [**GS.HTTP** on RuStore](https://www.rustore.ru/catalog/app/com.proxy.gshttp)
-* [**GS.HTTP** on GitHub -> Releases](https://github.com/GS-Ecosystem/GS.HTTP/releases/tag/v1.0.7)
+* [**GS.HTTP** on GitHub -> Releases](https://github.com/GS-Ecosystem/GS.HTTP/releases/tag/v1.0.8)
 # Information
 GS HTTP is a lightweight and fast utility designed specifically for web developers, system administrators, and anyone working with APIs and network requests.
 
